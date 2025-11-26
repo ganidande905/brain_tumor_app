@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Brain Tumor MRI Classifier</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 4px;
+    }
+    p {
+      margin-top: 4px;
+      margin-bottom: 12px;
+      color: #9ca3af;
+    }
+    input[type="file"] {
+      margin-top: 8px;
+      margin-bottom: 12px;
+    }
+    #preview {
+      max-width: 100%;
+      max-height: 280px;
+      margin-top: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      object-fit: contain;
+      display: none;
+    }
+    button {
+      margin-top: 12px;
+      padding: 10px 18px;
+      border-radius: 9999px;
+      border: none;
+      background: #38bdf8;
+      color: #0f172a;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    #result {
+      margin-top: 16px;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    .tag {
+      display: inline-block;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      padding: 2px 10px;
+      margin-top: 4px;
+    }
+    .tag-safe {
+      background: rgba(22, 163, 74, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .tag-danger {
+      background: rgba(239, 68, 68, 0.1);
+      color: #f87171;
+      border: 1px solid rgba(248, 113, 113, 0.5);
+    }
+    .confidence {
+      font-size: 0.9rem;
+      color: #9ca3af;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Brain Tumor MRI Classifier</h1>
+    <p>Upload an MRI slice (.png / .jpg / .jpeg). This model predicts whether a tumor is present.</p>
+
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/jpg" />
+    <img id="preview" />
+
+    <div>
+      <button id="predictBtn">Predict</button>
+    </div>
+
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const preview = document.getElementById("preview");
+    const resultDiv = document.getElementById("result");
+    const predictBtn = document.getElementById("predictBtn");
+
+    let selectedFile = null;
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      selectedFile = file;
+      resultDiv.innerHTML = "";
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          preview.src = ev.target.result;
+          preview.style.display = "block";
+        };
+        reader.readAsDataURL(file);
+      } else {
+        preview.src = "";
+        preview.style.display = "none";
+      }
+    });
+
+    predictBtn.addEventListener("click", async () => {
+      if (!selectedFile) {
+        resultDiv.innerHTML = "Please select an MRI image first.";
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      resultDiv.innerHTML = "Predicting...";
+      predictBtn.disabled = true;
+
+      try {
+        const response = await fetch("/predict", {
+          method: "POST",
+          body: formData
+        });
+        const data = await response.json();
+
+        const isTumor = data.label === "yes";
+        const labelText = isTumor ? "Tumor Detected" : "No Tumor Detected";
+        const probText = (data.probability * 100).toFixed(2) + "% confidence";
+
+        const tagClass = isTumor ? "tag tag-danger" : "tag tag-safe";
+
+        resultDiv.innerHTML = `
+          <div>${labelText}</div>
+          <div class="${tagClass}">${isTumor ? "High Risk" : "Likely Normal"}</div>
+          <div class="confidence">${probText}</div>
+        `;
+      } catch (err) {
+        console.error(err);
+        resultDiv.innerHTML = "Error during prediction. Check console/logs.";
+      } finally {
+        predictBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
